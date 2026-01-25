@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BrewIoT Sensor Viewer</title>
+    <title>BrewIoT Control Panel</title>
     <style>
         * {
             box-sizing: border-box;
@@ -15,33 +15,47 @@
             background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
             min-height: 100vh;
             color: #fff;
-            padding: 20px;
         }
-        .container {
-            max-width: 600px;
+        .app-container {
+            max-width: 700px;
             margin: 0 auto;
+            padding: 15px;
         }
-        h1 {
+        
+        /* Header */
+        .header {
             text-align: center;
-            margin-bottom: 20px;
-            font-size: 1.8em;
-            color: #4fc3f7;
+            padding: 20px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 15px;
         }
+        .header h1 {
+            font-size: 1.6em;
+            color: #4fc3f7;
+            margin-bottom: 5px;
+        }
+        .header .subtitle {
+            color: #888;
+            font-size: 0.85em;
+        }
+        
+        /* Status bar */
         .status-bar {
             display: flex;
             justify-content: center;
             align-items: center;
-            gap: 10px;
-            margin-bottom: 20px;
-            padding: 15px;
-            background: rgba(255,255,255,0.1);
+            gap: 12px;
+            padding: 12px 20px;
+            background: rgba(255,255,255,0.08);
             border-radius: 12px;
+            margin-bottom: 15px;
         }
         .status-dot {
-            width: 12px;
-            height: 12px;
+            width: 10px;
+            height: 10px;
             border-radius: 50%;
             background: #f44336;
+            flex-shrink: 0;
         }
         .status-dot.connected {
             background: #4caf50;
@@ -51,201 +65,708 @@
             0%, 100% { opacity: 1; }
             50% { opacity: 0.5; }
         }
+        .status-text {
+            flex: 1;
+            font-size: 0.9em;
+        }
         .btn {
-            padding: 12px 24px;
-            font-size: 16px;
+            padding: 10px 20px;
+            font-size: 14px;
             border: none;
             border-radius: 8px;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: all 0.2s;
+            font-weight: 600;
         }
         .btn-primary {
             background: #4fc3f7;
             color: #1a1a2e;
-            font-weight: bold;
         }
         .btn-primary:hover {
             background: #81d4fa;
-            transform: translateY(-2px);
         }
         .btn-danger {
             background: #f44336;
+            color: white;
+        }
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+        .btn-warning {
+            background: #ff9800;
             color: white;
         }
         .btn:disabled {
             opacity: 0.5;
             cursor: not-allowed;
         }
-        .sensor-card {
-            background: rgba(255,255,255,0.1);
+        .btn-sm {
+            padding: 8px 14px;
+            font-size: 13px;
+        }
+        
+        /* Tab navigation */
+        .tab-nav {
+            display: flex;
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 5px;
+            margin-bottom: 20px;
+            gap: 5px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 12px 10px;
+            background: transparent;
+            border: none;
+            color: #888;
+            font-size: 0.85em;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+        .tab-btn .icon {
+            font-size: 1.3em;
+        }
+        .tab-btn:hover {
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+        }
+        .tab-btn.active {
+            background: rgba(79, 195, 247, 0.2);
+            color: #4fc3f7;
+        }
+        
+        /* Tab content */
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        
+        /* Cards */
+        .card {
+            background: rgba(255,255,255,0.08);
             border-radius: 16px;
             padding: 20px;
             margin-bottom: 15px;
             backdrop-filter: blur(10px);
         }
-        .sensor-card h2 {
-            font-size: 1.1em;
+        .card h2 {
+            font-size: 1em;
             color: #4fc3f7;
             margin-bottom: 15px;
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
         }
-        .sensor-card h2 .icon {
-            font-size: 1.3em;
+        .card h2 .icon {
+            font-size: 1.2em;
         }
-        .sensor-values {
+        .card h3 {
+            font-size: 0.9em;
+            color: #aaa;
+            margin: 15px 0 10px 0;
+        }
+        
+        /* Sensor values */
+        .sensor-grid {
             display: grid;
-            gap: 12px;
+            gap: 10px;
         }
         .value-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 10px 15px;
-            background: rgba(0,0,0,0.2);
+            padding: 10px 14px;
+            background: rgba(0,0,0,0.25);
             border-radius: 8px;
         }
         .value-label {
             color: #aaa;
-            font-size: 0.9em;
+            font-size: 0.85em;
         }
         .value-data {
-            font-size: 1.4em;
+            font-size: 1.25em;
             font-weight: bold;
-            font-family: 'Courier New', monospace;
+            font-family: 'SF Mono', 'Consolas', monospace;
         }
         .accel .value-data { color: #ff7043; }
         .pth .value-data { color: #66bb6a; }
         .adc .value-data { color: #ab47bc; }
+        .sg .value-data { color: #ffd54f; }
         
         .notification-status {
-            font-size: 0.75em;
-            padding: 4px 8px;
+            font-size: 0.7em;
+            padding: 3px 8px;
             border-radius: 4px;
             background: rgba(255,255,255,0.1);
-            color: #888;
+            color: #666;
+            margin-left: auto;
         }
         .notification-status.active {
             background: rgba(76, 175, 80, 0.2);
             color: #4caf50;
         }
-        .last-update {
+        
+        /* Calibration specific */
+        .cal-input-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .cal-input-group input {
+            flex: 1;
+            padding: 10px 12px;
+            border: 1px solid #444;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.3);
+            color: #fff;
+            font-size: 14px;
+        }
+        .cal-input-group input:focus {
+            outline: none;
+            border-color: #4fc3f7;
+        }
+        
+        /* Points table */
+        .points-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        .points-table th,
+        .points-table td {
+            padding: 10px 8px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .points-table th {
+            color: #888;
+            font-size: 0.75em;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .points-table td {
+            font-family: 'SF Mono', 'Consolas', monospace;
+            font-size: 0.9em;
+        }
+        .points-table .remove-btn {
+            background: none;
+            border: none;
+            color: #f44336;
+            cursor: pointer;
+            font-size: 1.1em;
+        }
+        
+        /* Big SG display */
+        .sg-display {
             text-align: center;
-            color: #666;
-            font-size: 0.8em;
+            padding: 30px 20px;
+        }
+        .sg-value {
+            font-size: 4em;
+            font-weight: bold;
+            font-family: 'SF Mono', 'Consolas', monospace;
+            color: #ffd54f;
+            line-height: 1;
+        }
+        .sg-label {
+            color: #888;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+        .sg-details {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
             margin-top: 20px;
         }
-        .error-msg {
-            background: rgba(244, 67, 54, 0.2);
-            color: #f44336;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 15px;
+        .sg-detail {
             text-align: center;
         }
+        .sg-detail-value {
+            font-size: 1.4em;
+            font-weight: bold;
+            font-family: 'SF Mono', 'Consolas', monospace;
+        }
+        .sg-detail-label {
+            color: #888;
+            font-size: 0.75em;
+            text-transform: uppercase;
+        }
+        
+        /* Info box */
         .info-box {
             background: rgba(79, 195, 247, 0.1);
             border: 1px solid rgba(79, 195, 247, 0.3);
             padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            font-size: 0.9em;
-            line-height: 1.5;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            font-size: 0.85em;
+            line-height: 1.6;
         }
+        .info-box.warning {
+            background: rgba(255, 152, 0, 0.1);
+            border-color: rgba(255, 152, 0, 0.3);
+        }
+        .info-box strong {
+            color: #4fc3f7;
+        }
+        .info-box.warning strong {
+            color: #ff9800;
+        }
+        
+        /* Error message */
+        .error-msg {
+            background: rgba(244, 67, 54, 0.2);
+            color: #f44336;
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 0.9em;
+        }
+        
+        /* Success message */
+        .success-msg {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4caf50;
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 0.9em;
+        }
+        
+        /* Settings */
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .setting-row:last-child {
+            border-bottom: none;
+        }
+        .setting-label {
+            font-size: 0.9em;
+        }
+        .setting-label span {
+            color: #888;
+            font-size: 0.85em;
+            display: block;
+            margin-top: 2px;
+        }
+        
+        /* Toggle switch */
+        .toggle {
+            position: relative;
+            width: 50px;
+            height: 26px;
+        }
+        .toggle input {
+            display: none;
+        }
+        .toggle .slider {
+            position: absolute;
+            inset: 0;
+            background: #444;
+            border-radius: 13px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .toggle .slider:before {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fff;
+            top: 3px;
+            left: 3px;
+            transition: 0.3s;
+        }
+        .toggle input:checked + .slider {
+            background: #4caf50;
+        }
+        .toggle input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+        
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #555;
+            font-size: 0.75em;
+        }
+        
+        /* Last update */
+        .last-update {
+            text-align: center;
+            color: #555;
+            font-size: 0.75em;
+            margin-top: 15px;
+        }
+
+        /* Console log */
+        .console-log {
+            background: #0d1117;
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'SF Mono', 'Consolas', monospace;
+            font-size: 0.8em;
+            line-height: 1.4;
+        }
+        .console-log .log-entry {
+            color: #8b949e;
+            margin-bottom: 2px;
+        }
+        .console-log .log-entry.info { color: #58a6ff; }
+        .console-log .log-entry.warn { color: #d29922; }
+        .console-log .log-entry.error { color: #f85149; }
+        .console-log .log-entry.success { color: #3fb950; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <h1>🍺 BrewIoT Sensor Viewer</h1>
+    <div class="app-container">
+        <div class="header">
+            <h1>🍺 BrewIoT Control Panel</h1>
+            <div class="subtitle">Tilt Hydrometer Management</div>
+        </div>
         
         <div id="error" class="error-msg" style="display: none;"></div>
+        <div id="success" class="success-msg" style="display: none;"></div>
         
         <div class="status-bar">
             <div id="statusDot" class="status-dot"></div>
-            <span id="statusText">Disconnected</span>
-            <button id="connectBtn" class="btn btn-primary" onclick="toggleConnection()">Connect</button>
+            <span id="statusText" class="status-text">Disconnected</span>
+            <button id="connectBtn" class="btn btn-primary btn-sm" onclick="toggleConnection()">Connect</button>
         </div>
 
         <div id="infoBox" class="info-box">
             <strong>Requirements:</strong><br>
             • Chrome browser (desktop or Android)<br>
-            • Bluetooth enabled on your device<br>
-            • BrewIoT device powered on and advertising
+            • Bluetooth enabled<br>
+            • BrewIoT device powered on
         </div>
 
-        <div class="sensor-card accel">
-            <h2>
-                <span class="icon">📐</span> Accelerometer
-                <span id="accelStatus" class="notification-status">Not subscribed</span>
-            </h2>
-            <div class="sensor-values">
-                <div class="value-row">
-                    <span class="value-label">X-Axis</span>
-                    <span id="accelX" class="value-data">--</span>
+        <!-- Tab Navigation -->
+        <div class="tab-nav">
+            <button class="tab-btn active" onclick="switchTab('readings')">
+                <span class="icon">📊</span>
+                <span>Readings</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('calibration')">
+                <span class="icon">🎯</span>
+                <span>Calibrate</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('sensors')">
+                <span class="icon">📡</span>
+                <span>Sensors</span>
+            </button>
+            <button class="tab-btn" onclick="switchTab('settings')">
+                <span class="icon">⚙️</span>
+                <span>Settings</span>
+            </button>
+        </div>
+
+        <!-- Readings Tab -->
+        <div id="tab-readings" class="tab-content active">
+            <div class="card sg">
+                <div class="sg-display">
+                    <div id="sgValue" class="sg-value">--.---</div>
+                    <div class="sg-label">Specific Gravity</div>
+                    <div class="sg-details">
+                        <div class="sg-detail">
+                            <div id="tiltValue" class="sg-detail-value" style="color: #ff7043;">--°</div>
+                            <div class="sg-detail-label">Tilt Angle</div>
+                        </div>
+                        <div class="sg-detail">
+                            <div id="tempValue" class="sg-detail-value" style="color: #66bb6a;">--°C</div>
+                            <div class="sg-detail-label">Temperature</div>
+                        </div>
+                    </div>
                 </div>
-                <div class="value-row">
-                    <span class="value-label">Y-Axis</span>
-                    <span id="accelY" class="value-data">--</span>
+            </div>
+            
+            <div class="card">
+                <h2><span class="icon">📈</span> Calibration Status</h2>
+                <div class="sensor-grid">
+                    <div class="value-row">
+                        <span class="value-label">Status</span>
+                        <span id="calStatusText" class="value-data" style="color: #ffd54f;">Not Calibrated</span>
+                    </div>
+                    <div class="value-row">
+                        <span class="value-label">Calibration Points</span>
+                        <span id="calPoints" class="value-data" style="color: #4fc3f7;">0 / 5</span>
+                    </div>
                 </div>
-                <div class="value-row">
-                    <span class="value-label">Z-Axis</span>
-                    <span id="accelZ" class="value-data">--</span>
+            </div>
+            
+            <div id="lastUpdate" class="last-update"></div>
+        </div>
+
+        <!-- Calibration Tab -->
+        <div id="tab-calibration" class="tab-content">
+            <div class="info-box warning">
+                <strong>⚠️ Calibration Mode</strong><br>
+                Float the device in solutions of known specific gravity. 
+                You need at least 3 points (water at 1.000, and 2+ sugar solutions).
+            </div>
+            
+            <div class="card">
+                <h2><span class="icon">📍</span> Current Reading</h2>
+                <div class="sensor-grid">
+                    <div class="value-row">
+                        <span class="value-label">Tilt Angle</span>
+                        <span id="calTiltAngle" class="value-data" style="color: #ff7043;">--°</span>
+                    </div>
+                    <div class="value-row">
+                        <span class="value-label">Temperature</span>
+                        <span id="calTemp" class="value-data" style="color: #66bb6a;">--°C</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2><span class="icon">➕</span> Capture Point</h2>
+                <p style="color: #888; font-size: 0.85em; margin-bottom: 15px;">
+                    Enter the known SG of your calibration solution and capture the reading.
+                </p>
+                <div class="cal-input-group">
+                    <input type="number" id="knownSG" placeholder="e.g. 1.040" step="0.001" min="0.990" max="1.150">
+                    <button class="btn btn-success btn-sm" onclick="captureCalibrationPoint()">Capture</button>
+                </div>
+                <div style="margin-top: 10px;">
+                    <small style="color: #666;">Common values: Water=1.000, Light beer=1.040, Strong beer=1.080</small>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2><span class="icon">📋</span> Calibration Points <span id="pointCount" style="color: #888; font-weight: normal;">(0)</span></h2>
+                <table class="points-table" id="pointsTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Tilt (°)</th>
+                            <th>SG</th>
+                            <th>Temp (°C)</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="pointsBody">
+                        <tr><td colspan="5" style="text-align: center; color: #666; padding: 20px;">No points captured</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div class="card">
+                <h2><span class="icon">🔧</span> Calibration Actions</h2>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button class="btn btn-primary btn-sm" onclick="startCalibration()">Start Session</button>
+                    <button class="btn btn-success btn-sm" onclick="calculateCalibration()" id="calcBtn" disabled>Calculate</button>
+                    <button class="btn btn-warning btn-sm" onclick="removeLastPoint()">Remove Last</button>
+                    <button class="btn btn-danger btn-sm" onclick="clearCalibration()">Clear All</button>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2><span class="icon">📝</span> Log</h2>
+                <div class="console-log" id="calibrationLog">
+                    <div class="log-entry info">Ready for calibration...</div>
                 </div>
             </div>
         </div>
 
-        <div class="sensor-card pth">
-            <h2>
-                <span class="icon">🌡️</span> Environment (PTH)
-                <span id="pthStatus" class="notification-status">Not subscribed</span>
-            </h2>
-            <div class="sensor-values">
-                <div class="value-row">
-                    <span class="value-label">Temperature</span>
-                    <span id="temperature" class="value-data">-- °C</span>
+        <!-- Sensors Tab -->
+        <div id="tab-sensors" class="tab-content">
+            <div class="card accel">
+                <h2>
+                    <span class="icon">📐</span> Accelerometer
+                    <span id="accelStatus" class="notification-status">Waiting</span>
+                </h2>
+                <div class="sensor-grid">
+                    <div class="value-row">
+                        <span class="value-label">X-Axis</span>
+                        <span id="accelX" class="value-data">--</span>
+                    </div>
+                    <div class="value-row">
+                        <span class="value-label">Y-Axis</span>
+                        <span id="accelY" class="value-data">--</span>
+                    </div>
+                    <div class="value-row">
+                        <span class="value-label">Z-Axis</span>
+                        <span id="accelZ" class="value-data">--</span>
+                    </div>
                 </div>
-                <div class="value-row">
-                    <span class="value-label">Pressure</span>
-                    <span id="pressure" class="value-data">-- hPa</span>
+            </div>
+
+            <div class="card pth">
+                <h2>
+                    <span class="icon">🌡️</span> Environment (PTH)
+                    <span id="pthStatus" class="notification-status">Waiting</span>
+                </h2>
+                <div class="sensor-grid">
+                    <div class="value-row">
+                        <span class="value-label">Temperature</span>
+                        <span id="temperature" class="value-data">-- °C</span>
+                    </div>
+                    <div class="value-row">
+                        <span class="value-label">Pressure</span>
+                        <span id="pressure" class="value-data">-- hPa</span>
+                    </div>
+                    <div class="value-row">
+                        <span class="value-label">Humidity</span>
+                        <span id="humidity" class="value-data">-- %</span>
+                    </div>
                 </div>
-                <div class="value-row">
-                    <span class="value-label">Humidity</span>
-                    <span id="humidity" class="value-data">-- %</span>
+            </div>
+
+            <div class="card adc">
+                <h2>
+                    <span class="icon">⚡</span> Battery (ADC)
+                    <span id="adcStatus" class="notification-status">Waiting</span>
+                </h2>
+                <div class="sensor-grid">
+                    <div class="value-row">
+                        <span class="value-label">Raw Value</span>
+                        <span id="adcRaw" class="value-data">--</span>
+                    </div>
+                    <div class="value-row">
+                        <span class="value-label">Percentage</span>
+                        <span id="adcPercent" class="value-data">-- %</span>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div class="sensor-card adc">
-            <h2>
-                <span class="icon">⚡</span> ADC Reading
-                <span id="adcStatus" class="notification-status">Not subscribed</span>
-            </h2>
-            <div class="sensor-values">
-                <div class="value-row">
-                    <span class="value-label">Raw Value</span>
-                    <span id="adcRaw" class="value-data">--</span>
+        <!-- Settings Tab -->
+        <div id="tab-settings" class="tab-content">
+            <div class="card">
+                <h2><span class="icon">🔔</span> Notifications</h2>
+                <div class="setting-row">
+                    <div class="setting-label">
+                        Accelerometer Updates
+                        <span>Receive raw accelerometer data</span>
+                    </div>
+                    <label class="toggle">
+                        <input type="checkbox" id="toggleAccel" onchange="toggleNotification('accel')">
+                        <span class="slider"></span>
+                    </label>
                 </div>
-                <div class="value-row">
-                    <span class="value-label">Percentage</span>
-                    <span id="adcPercent" class="value-data">-- %</span>
+                <div class="setting-row">
+                    <div class="setting-label">
+                        Environment Updates
+                        <span>Temperature, pressure, humidity</span>
+                    </div>
+                    <label class="toggle">
+                        <input type="checkbox" id="togglePth" onchange="toggleNotification('pth')">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-label">
+                        SG Reading Updates
+                        <span>Specific gravity, tilt, temperature</span>
+                    </div>
+                    <label class="toggle">
+                        <input type="checkbox" id="toggleSG" onchange="toggleNotification('sg')">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2><span class="icon">🌡️</span> Temperature Compensation</h2>
+                <div class="setting-row">
+                    <div class="setting-label">
+                        Reference Temperature
+                        <span>Standard calibration temperature</span>
+                    </div>
+                    <input type="number" id="refTemp" value="20" step="0.1" style="width: 70px; padding: 6px; border-radius: 6px; border: 1px solid #444; background: rgba(0,0,0,0.3); color: #fff;">
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2><span class="icon">📱</span> Device Info</h2>
+                <div class="sensor-grid">
+                    <div class="value-row">
+                        <span class="value-label">Device Name</span>
+                        <span id="deviceName" style="color: #4fc3f7;">--</span>
+                    </div>
+                    <div class="value-row">
+                        <span class="value-label">Connection</span>
+                        <span id="connectionInfo" style="color: #888;">Not connected</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2><span class="icon">ℹ️</span> About</h2>
+                <div style="color: #888; font-size: 0.85em; line-height: 1.6;">
+                    <p><strong style="color: #fff;">BrewIoT Tilt Hydrometer</strong></p>
+                    <p>Wireless specific gravity monitoring for homebrewing.</p>
+                    <p style="margin-top: 10px;">Version: 1.0.0</p>
+                    <p>© 2026 BrewIoT / FZ Electronics</p>
                 </div>
             </div>
         </div>
 
-        <div id="lastUpdate" class="last-update"></div>
+        <div class="footer">
+            BrewIoT Control Panel • Web Bluetooth Interface
+        </div>
     </div>
 
     <script>
         // BrewIoT BLE UUIDs
         const SERVICE_UUID = '12345678-1234-5678-1234-56789abcdef0';
-        const ACCEL_CHAR_UUID = '12345678-1234-5678-1234-56789abcdef3';
-        const PTH_CHAR_UUID = '12345678-1234-5678-1234-56789abcdef4';
-        const ADC_CHAR_UUID = '12345678-1234-5678-1234-56789abcdef5';
+        const CHAR_UUIDS = {
+            consoleTx: '12345678-1234-5678-1234-56789abcdef1',
+            consoleRx: '12345678-1234-5678-1234-56789abcdef2',
+            accel: '12345678-1234-5678-1234-56789abcdef3',
+            pth: '12345678-1234-5678-1234-56789abcdef4',
+            adc: '12345678-1234-5678-1234-56789abcdef5',
+            calibCmd: '12345678-1234-5678-1234-56789abcdef6',
+            calibStatus: '12345678-1234-5678-1234-56789abcdef7',
+            sgReading: '12345678-1234-5678-1234-56789abcdef8'
+        };
+
+        // Calibration commands
+        const CALIB_CMD = {
+            START: 0x01,
+            CAPTURE: 0x02,
+            CALCULATE: 0x03,
+            REMOVE_LAST: 0x04,
+            CLEAR: 0x05,
+            SAVE: 0x06
+        };
 
         let device = null;
         let server = null;
         let service = null;
+        let characteristics = {};
+        let calibrationPoints = [];
+
+        // Tab switching
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            
+            document.getElementById('tab-' + tabId).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
 
         async function toggleConnection() {
             if (device && device.gatt.connected) {
@@ -258,11 +779,11 @@
         async function connect() {
             try {
                 hideError();
+                hideSuccess();
                 updateStatus('Scanning...', false);
                 
-                // Check if Web Bluetooth is available
                 if (!navigator.bluetooth) {
-                    throw new Error('Web Bluetooth is not supported in this browser. Please use Chrome.');
+                    throw new Error('Web Bluetooth not supported. Please use Chrome.');
                 }
 
                 device = await navigator.bluetooth.requestDevice({
@@ -278,14 +799,18 @@
                 updateStatus('Getting service...', false);
                 service = await server.getPrimaryService(SERVICE_UUID);
                 
-                // Subscribe to all sensor characteristics
-                await subscribeToSensors();
+                // Get and subscribe to characteristics
+                await subscribeToCharacteristics();
                 
                 updateStatus('Connected to ' + device.name, true);
                 document.getElementById('connectBtn').textContent = 'Disconnect';
                 document.getElementById('connectBtn').classList.remove('btn-primary');
                 document.getElementById('connectBtn').classList.add('btn-danger');
                 document.getElementById('infoBox').style.display = 'none';
+                document.getElementById('deviceName').textContent = device.name;
+                document.getElementById('connectionInfo').textContent = 'Connected via BLE';
+                
+                showSuccess('Connected successfully!');
                 
             } catch (error) {
                 console.error('Connection error:', error);
@@ -294,51 +819,72 @@
             }
         }
 
-        async function subscribeToSensors() {
+        async function subscribeToCharacteristics() {
+            // Accelerometer
             try {
-                // Accelerometer
-                const accelChar = await service.getCharacteristic(ACCEL_CHAR_UUID);
-                await accelChar.startNotifications();
-                accelChar.addEventListener('characteristicvaluechanged', handleAccelData);
-                document.getElementById('accelStatus').textContent = 'Subscribed';
-                document.getElementById('accelStatus').classList.add('active');
-            } catch (e) {
-                console.warn('Could not subscribe to accelerometer:', e);
-            }
+                characteristics.accel = await service.getCharacteristic(CHAR_UUIDS.accel);
+                await characteristics.accel.startNotifications();
+                characteristics.accel.addEventListener('characteristicvaluechanged', handleAccelData);
+                updateCharStatus('accelStatus', true);
+                document.getElementById('toggleAccel').checked = true;
+            } catch (e) { console.warn('Accel:', e); }
 
+            // PTH
             try {
-                // PTH
-                const pthChar = await service.getCharacteristic(PTH_CHAR_UUID);
-                await pthChar.startNotifications();
-                pthChar.addEventListener('characteristicvaluechanged', handlePthData);
-                document.getElementById('pthStatus').textContent = 'Subscribed';
-                document.getElementById('pthStatus').classList.add('active');
-            } catch (e) {
-                console.warn('Could not subscribe to PTH:', e);
-            }
+                characteristics.pth = await service.getCharacteristic(CHAR_UUIDS.pth);
+                await characteristics.pth.startNotifications();
+                characteristics.pth.addEventListener('characteristicvaluechanged', handlePthData);
+                updateCharStatus('pthStatus', true);
+                document.getElementById('togglePth').checked = true;
+            } catch (e) { console.warn('PTH:', e); }
 
+            // ADC
             try {
-                // ADC
-                const adcChar = await service.getCharacteristic(ADC_CHAR_UUID);
-                await adcChar.startNotifications();
-                adcChar.addEventListener('characteristicvaluechanged', handleAdcData);
-                document.getElementById('adcStatus').textContent = 'Subscribed';
-                document.getElementById('adcStatus').classList.add('active');
-            } catch (e) {
-                console.warn('Could not subscribe to ADC:', e);
-            }
+                characteristics.adc = await service.getCharacteristic(CHAR_UUIDS.adc);
+                await characteristics.adc.startNotifications();
+                characteristics.adc.addEventListener('characteristicvaluechanged', handleAdcData);
+                updateCharStatus('adcStatus', true);
+            } catch (e) { console.warn('ADC:', e); }
+
+            // Calibration Command (write only)
+            try {
+                characteristics.calibCmd = await service.getCharacteristic(CHAR_UUIDS.calibCmd);
+            } catch (e) { console.warn('CalibCmd:', e); }
+
+            // Calibration Status
+            try {
+                characteristics.calibStatus = await service.getCharacteristic(CHAR_UUIDS.calibStatus);
+                await characteristics.calibStatus.startNotifications();
+                characteristics.calibStatus.addEventListener('characteristicvaluechanged', handleCalibStatus);
+            } catch (e) { console.warn('CalibStatus:', e); }
+
+            // SG Reading
+            try {
+                characteristics.sgReading = await service.getCharacteristic(CHAR_UUIDS.sgReading);
+                await characteristics.sgReading.startNotifications();
+                characteristics.sgReading.addEventListener('characteristicvaluechanged', handleSGReading);
+                document.getElementById('toggleSG').checked = true;
+            } catch (e) { console.warn('SG:', e); }
         }
 
         function handleAccelData(event) {
             const value = event.target.value;
             if (value.byteLength >= 6) {
-                const x = value.getInt16(0, true); // little-endian
+                const x = value.getInt16(0, true);
                 const y = value.getInt16(2, true);
                 const z = value.getInt16(4, true);
                 
                 document.getElementById('accelX').textContent = x;
                 document.getElementById('accelY').textContent = y;
                 document.getElementById('accelZ').textContent = z;
+                
+                // Calculate tilt angle from accelerometer
+                const horizontal = Math.sqrt(x*x + y*y);
+                const tiltRad = Math.atan2(horizontal, z);
+                const tiltDeg = tiltRad * (180 / Math.PI);
+                
+                document.getElementById('calTiltAngle').textContent = tiltDeg.toFixed(1) + '°';
+                
                 updateLastUpdate();
             }
         }
@@ -353,6 +899,8 @@
                 document.getElementById('temperature').textContent = temp.toFixed(2) + ' °C';
                 document.getElementById('pressure').textContent = pressure.toFixed(2) + ' hPa';
                 document.getElementById('humidity').textContent = humidity.toFixed(2) + ' %';
+                document.getElementById('calTemp').textContent = temp.toFixed(1) + '°C';
+                
                 updateLastUpdate();
             }
         }
@@ -369,6 +917,183 @@
             }
         }
 
+        function handleCalibStatus(event) {
+            const value = event.target.value;
+            if (value.byteLength >= 3) {
+                const status = value.getUint8(0);
+                const numPoints = value.getUint8(1);
+                const isCalibrated = value.getUint8(2) === 1;
+                
+                const statusTexts = ['Not Calibrated', 'Partial', 'Complete', 'Valid', 'Error'];
+                document.getElementById('calStatusText').textContent = statusTexts[status] || 'Unknown';
+                document.getElementById('calPoints').textContent = numPoints + ' / 5';
+                
+                // Enable calculate button if 3+ points
+                document.getElementById('calcBtn').disabled = numPoints < 3;
+                
+                addCalibLog(numPoints >= 3 ? 'success' : 'info', 
+                    `Status: ${statusTexts[status]}, Points: ${numPoints}`);
+            }
+        }
+
+        function handleSGReading(event) {
+            const value = event.target.value;
+            if (value.byteLength >= 12) {
+                const sg = value.getFloat32(0, true);
+                const tilt = value.getFloat32(4, true);
+                const temp = value.getFloat32(8, true);
+                
+                document.getElementById('sgValue').textContent = sg.toFixed(3);
+                document.getElementById('tiltValue').textContent = tilt.toFixed(1) + '°';
+                document.getElementById('tempValue').textContent = temp.toFixed(1) + '°C';
+                
+                updateLastUpdate();
+            }
+        }
+
+        // Calibration functions
+        async function sendCalibCommand(cmd, param = 0) {
+            if (!characteristics.calibCmd) {
+                showError('Not connected');
+                return false;
+            }
+            
+            try {
+                const data = new ArrayBuffer(5);
+                const view = new DataView(data);
+                view.setUint8(0, cmd);
+                view.setFloat32(1, param, true);
+                
+                await characteristics.calibCmd.writeValue(data);
+                return true;
+            } catch (e) {
+                console.error('Command error:', e);
+                showError('Failed to send command');
+                return false;
+            }
+        }
+
+        async function startCalibration() {
+            addCalibLog('info', 'Starting calibration session...');
+            if (await sendCalibCommand(CALIB_CMD.START)) {
+                calibrationPoints = [];
+                updatePointsTable();
+                addCalibLog('success', 'Calibration session started');
+            }
+        }
+
+        async function captureCalibrationPoint() {
+            const sgInput = document.getElementById('knownSG');
+            const sg = parseFloat(sgInput.value);
+            
+            if (isNaN(sg) || sg < 0.990 || sg > 1.150) {
+                showError('Enter a valid SG between 0.990 and 1.150');
+                return;
+            }
+            
+            addCalibLog('info', `Capturing point for SG ${sg.toFixed(3)}...`);
+            
+            if (await sendCalibCommand(CALIB_CMD.CAPTURE, sg)) {
+                // Add to local tracking
+                const tilt = document.getElementById('calTiltAngle').textContent.replace('°', '');
+                const temp = document.getElementById('calTemp').textContent.replace('°C', '');
+                
+                calibrationPoints.push({
+                    tilt: parseFloat(tilt) || 0,
+                    sg: sg,
+                    temp: parseFloat(temp) || 20
+                });
+                
+                updatePointsTable();
+                addCalibLog('success', `Point captured: Tilt=${tilt}°, SG=${sg.toFixed(3)}`);
+                sgInput.value = '';
+            }
+        }
+
+        async function calculateCalibration() {
+            addCalibLog('info', 'Calculating calibration coefficients...');
+            if (await sendCalibCommand(CALIB_CMD.CALCULATE)) {
+                addCalibLog('success', 'Calibration calculated successfully!');
+                showSuccess('Calibration complete!');
+            }
+        }
+
+        async function removeLastPoint() {
+            if (calibrationPoints.length === 0) return;
+            
+            addCalibLog('warn', 'Removing last point...');
+            if (await sendCalibCommand(CALIB_CMD.REMOVE_LAST)) {
+                calibrationPoints.pop();
+                updatePointsTable();
+                addCalibLog('info', 'Last point removed');
+            }
+        }
+
+        async function clearCalibration() {
+            if (!confirm('Clear all calibration data?')) return;
+            
+            addCalibLog('warn', 'Clearing all calibration data...');
+            if (await sendCalibCommand(CALIB_CMD.CLEAR)) {
+                calibrationPoints = [];
+                updatePointsTable();
+                addCalibLog('info', 'Calibration cleared');
+            }
+        }
+
+        function updatePointsTable() {
+            const tbody = document.getElementById('pointsBody');
+            const count = document.getElementById('pointCount');
+            
+            count.textContent = `(${calibrationPoints.length})`;
+            document.getElementById('calcBtn').disabled = calibrationPoints.length < 3;
+            
+            if (calibrationPoints.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: #666; padding: 20px;">No points captured</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = calibrationPoints.map((pt, i) => `
+                <tr>
+                    <td>${i + 1}</td>
+                    <td>${pt.tilt.toFixed(1)}</td>
+                    <td>${pt.sg.toFixed(3)}</td>
+                    <td>${pt.temp.toFixed(1)}</td>
+                    <td><button class="remove-btn" onclick="removePoint(${i})">✕</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function removePoint(index) {
+            calibrationPoints.splice(index, 1);
+            updatePointsTable();
+        }
+
+        function addCalibLog(type, message) {
+            const log = document.getElementById('calibrationLog');
+            const time = new Date().toLocaleTimeString();
+            log.innerHTML += `<div class="log-entry ${type}">[${time}] ${message}</div>`;
+            log.scrollTop = log.scrollHeight;
+        }
+
+        // Notification toggles
+        async function toggleNotification(type) {
+            const checkbox = document.getElementById('toggle' + type.charAt(0).toUpperCase() + type.slice(1));
+            const char = characteristics[type];
+            
+            if (!char) return;
+            
+            try {
+                if (checkbox.checked) {
+                    await char.startNotifications();
+                } else {
+                    await char.stopNotifications();
+                }
+            } catch (e) {
+                console.error('Toggle error:', e);
+                checkbox.checked = !checkbox.checked;
+            }
+        }
+
         function disconnect() {
             if (device && device.gatt.connected) {
                 device.gatt.disconnect();
@@ -380,40 +1105,55 @@
             document.getElementById('connectBtn').textContent = 'Connect';
             document.getElementById('connectBtn').classList.add('btn-primary');
             document.getElementById('connectBtn').classList.remove('btn-danger');
+            document.getElementById('infoBox').style.display = 'block';
+            document.getElementById('connectionInfo').textContent = 'Not connected';
             
-            // Reset notification status
             ['accelStatus', 'pthStatus', 'adcStatus'].forEach(id => {
-                document.getElementById(id).textContent = 'Not subscribed';
-                document.getElementById(id).classList.remove('active');
+                updateCharStatus(id, false);
             });
             
-            document.getElementById('infoBox').style.display = 'block';
+            ['toggleAccel', 'togglePth', 'toggleSG'].forEach(id => {
+                document.getElementById(id).checked = false;
+            });
         }
 
         function updateStatus(text, connected) {
             document.getElementById('statusText').textContent = text;
             const dot = document.getElementById('statusDot');
-            if (connected) {
-                dot.classList.add('connected');
-            } else {
-                dot.classList.remove('connected');
-            }
+            dot.classList.toggle('connected', connected);
+        }
+
+        function updateCharStatus(id, active) {
+            const el = document.getElementById(id);
+            el.textContent = active ? 'Subscribed' : 'Waiting';
+            el.classList.toggle('active', active);
         }
 
         function updateLastUpdate() {
-            const now = new Date();
             document.getElementById('lastUpdate').textContent = 
-                'Last update: ' + now.toLocaleTimeString();
+                'Last update: ' + new Date().toLocaleTimeString();
         }
 
         function showError(msg) {
             const el = document.getElementById('error');
             el.textContent = msg;
             el.style.display = 'block';
+            setTimeout(() => el.style.display = 'none', 5000);
         }
 
         function hideError() {
             document.getElementById('error').style.display = 'none';
+        }
+
+        function showSuccess(msg) {
+            const el = document.getElementById('success');
+            el.textContent = msg;
+            el.style.display = 'block';
+            setTimeout(() => el.style.display = 'none', 3000);
+        }
+
+        function hideSuccess() {
+            document.getElementById('success').style.display = 'none';
         }
     </script>
 </body>
